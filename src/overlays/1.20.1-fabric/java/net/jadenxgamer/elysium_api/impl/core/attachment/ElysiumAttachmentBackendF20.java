@@ -1,4 +1,11 @@
 package net.jadenxgamer.elysium_api.impl.core.attachment;
+import java.util.HashSet;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.server.MinecraftServer;
+import net.jadenxgamer.elysium_api.mod.network.payload.client.ElysiumItemStackAttachmentSyncPayload;
 
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -7,6 +14,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.jadenxgamer.elysium_api.ElysiumAPI;
 import net.jadenxgamer.elysium_api.api.core.attachment.ElysiumAttachmentRegistry;
@@ -16,6 +24,7 @@ import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumAttachmen
 import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumAttachmentSyncDispatcher;
 import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumChunkTrackingHooks;
 import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumEntityTrackingHooks;
+import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumItemStackAttachmentHelper;
 import net.jadenxgamer.elysium_api.api.network.pipeline.ElysiumStreamCodec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,6 +34,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -41,7 +51,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
-public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBackend, ElysiumEntityTrackingHooks.Tracker, ElysiumChunkTrackingHooks.Tracker {
+public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBackend,
+        ElysiumEntityTrackingHooks.Tracker,
+        ElysiumChunkTrackingHooks.Tracker {
 
     private static final ElysiumAttachmentBackendF20 INSTANCE = new ElysiumAttachmentBackendF20();
 
@@ -53,6 +65,8 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
     private final Map<ChunkKey, Map<BlockPos, Map<ResourceLocation, byte[]>>> lastSentBlockEntityBytes = new ConcurrentHashMap<>();
     private final Map<ChunkKey, Map<ResourceLocation, byte[]>> lastSentChunkBytes = new ConcurrentHashMap<>();
     private final Map<ChunkKey, Map<BlockPos, Map<ResourceLocation, byte[]>>> pendingBlockEntitySyncs = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<ItemStackAddress, Map<ResourceLocation, byte[]>>> lastSentItemStackBytes = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> lastItemStackContainerId = new ConcurrentHashMap<>();
 
     private ElysiumAttachmentBackendF20() {}
 
@@ -63,6 +77,9 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
         ElysiumAttachmentSyncDispatcher.setChunkApplier(INSTANCE::applyClientChunkSync);
         ElysiumEntityTrackingHooks.setTracker(INSTANCE);
         ElysiumChunkTrackingHooks.setTracker(INSTANCE);
+
+        ElysiumAttachmentSyncDispatcher.setItemStackApplier(INSTANCE::applyClientItemStackSync);
+        ServerTickEvents.END_SERVER_TICK.register(server -> INSTANCE.tickItemStacks(server));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> INSTANCE.onPlayerJoin(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> INSTANCE.onPlayerDisconnect(handler.getPlayer()));
@@ -99,6 +116,10 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
         return nativeType;
     }
 
+    private <T> T readAttachment(AttachmentTarget target, ElysiumAttachmentType<T> type) {
+        return target.getAttachedOrGet(this.lookup(type), type.defaultValue());
+    }
+
     @Override
     public <T> T getData(Entity holder, ElysiumAttachmentType<T> type) {
         return this.readAttachment(holder, type);
@@ -114,8 +135,9 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
         return this.readAttachment(holder, type);
     }
 
-    private <T> T readAttachment(AttachmentTarget target, ElysiumAttachmentType<T> type) {
-        return target.getAttachedOrGet(this.lookup(type), type.defaultValue());
+    @Override
+    public <T> T getData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return ElysiumItemStackAttachmentHelper.get(holder, type);
     }
 
     @Override
@@ -142,6 +164,11 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
     }
 
     @Override
+    public <T> void setData(ItemStack holder, ElysiumAttachmentType<T> type, @Nullable T value) {
+        ElysiumItemStackAttachmentHelper.set(holder, type, value);
+    }
+
+    @Override
     public <T> boolean hasData(Entity holder, ElysiumAttachmentType<T> type) {
         return this.hasAttachment(holder, type);
     }
@@ -154,6 +181,11 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
     @Override
     public <T> boolean hasData(LevelChunk holder, ElysiumAttachmentType<T> type) {
         return this.hasAttachment(holder, type);
+    }
+
+    @Override
+    public <T> boolean hasData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return ElysiumItemStackAttachmentHelper.has(holder, type);
     }
 
     private <T> boolean hasAttachment(AttachmentTarget target, ElysiumAttachmentType<T> type) {
@@ -177,6 +209,11 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
         holder.setUnsaved(true);
     }
 
+    @Override
+    public <T> void removeData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        ElysiumItemStackAttachmentHelper.remove(holder, type);
+    }
+
     private <T> boolean clearAttachment(AttachmentTarget target, ElysiumAttachmentType<T> type) {
         AttachmentType<T> nativeType = this.lookup(type);
         boolean hadValue = target.hasAttached(nativeType);
@@ -197,6 +234,7 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
     public void onStopTracking(ServerPlayer player, Entity entity) {
         Set<UUID> syncedTo = this.syncedPlayersByEntity.get(entity.getUUID());
         if (syncedTo != null) syncedTo.remove(player.getUUID());
+        this.clearItemStackForEntityViewer(player, entity);
     }
 
     @Override
@@ -319,11 +357,13 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
     private void onPlayerDisconnect(ServerPlayer player) {
         UUID playerId = player.getUUID();
         for (Set<UUID> syncedTo : this.syncedPlayersByEntity.values()) syncedTo.remove(playerId);
+        this.clearItemStackForViewer(player);
     }
 
     private void onEntityUnload(Entity entity) {
         this.syncedPlayersByEntity.remove(entity.getUUID());
         this.lastSentEntityBytes.remove(entity.getUUID());
+        this.clearItemStackForEntity(entity);
     }
 
     private void onChunkUnload(ServerLevel world, LevelChunk chunk) {
@@ -401,5 +441,170 @@ public final class ElysiumAttachmentBackendF20 implements ElysiumAttachmentBacke
         } catch (Exception ignored) {}
     }
 
+    private void tickItemStacks(MinecraftServer server) {
+        if (this.syncedTypes.isEmpty()) return;
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) this.scanItemStackContainer(viewer);
+
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getAllEntities()) {
+                Set<UUID> viewers = this.syncedPlayersByEntity.get(entity.getUUID());
+                if (viewers == null || viewers.isEmpty()) continue;
+                for (UUID viewerId : new ArrayList<>(viewers)) {
+                    ServerPlayer tracker = server.getPlayerList().getPlayer(viewerId);
+                    if (tracker == null || tracker.level() != level) continue;
+                    if (entity instanceof LivingEntity living) {
+                        if (tracker == entity) continue;
+                        this.scanItemStackEquipment(tracker, living);
+                    } else if (entity instanceof ItemEntity itemEntity) {
+                        this.scanItemStackItemEntity(tracker, itemEntity);
+                    }
+                }
+            }
+        }
+    }
+
+    private void scanItemStackContainer(ServerPlayer viewer) {
+        AbstractContainerMenu menu = viewer.containerMenu;
+
+        int containerId = menu.containerId;
+        UUID viewerId = viewer.getUUID();
+        Integer lastId = this.lastItemStackContainerId.get(viewerId);
+        if (lastId != null && lastId != containerId) {
+            Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer = this.lastSentItemStackBytes.get(viewerId);
+            if (perViewer != null) perViewer.keySet().removeIf(a -> a.kind() == ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER);
+        }
+        this.lastItemStackContainerId.put(viewerId, containerId);
+        Set<ItemStackAddress> seen = new HashSet<>();
+        for (int i = 0; i < menu.slots.size(); i++) {
+            ItemStackAddress address = new ItemStackAddress(ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER, 0, containerId, i);
+            seen.add(address);
+            this.scanItemStackSlot(viewer, address, menu.slots.get(i).getItem());
+        }
+        ItemStackAddress carried = new ItemStackAddress(ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER, 0, containerId, -1);
+        seen.add(carried);
+        this.scanItemStackSlot(viewer, carried, menu.getCarried());
+        Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer = this.lastSentItemStackBytes.get(viewerId);
+        if (perViewer != null) perViewer.keySet().removeIf(a ->
+                a.kind() == ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER && a.containerId() == containerId && !seen.contains(a));
+    }
+
+    private void scanItemStackEquipment(ServerPlayer tracker, LivingEntity living) {
+        EquipmentSlot[] slots = EquipmentSlot.values();
+        for (int i = 0; i < slots.length; i++) {
+            ItemStackAddress address = new ItemStackAddress(ElysiumItemStackAttachmentSyncPayload.KIND_EQUIPMENT, living.getId(), 0, i);
+            this.scanItemStackSlot(tracker, address, living.getItemBySlot(slots[i]));
+        }
+    }
+
+    private void scanItemStackItemEntity(ServerPlayer tracker, ItemEntity itemEntity) {
+        ItemStackAddress address = new ItemStackAddress(ElysiumItemStackAttachmentSyncPayload.KIND_ITEM_ENTITY, itemEntity.getId(), 0, 0);
+        this.scanItemStackSlot(tracker, address, itemEntity.getItem());
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void scanItemStackSlot(ServerPlayer viewer, ItemStackAddress address, ItemStack stack) {
+        UUID viewerId = viewer.getUUID();
+        if (stack.isEmpty()) {
+            Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer = this.lastSentItemStackBytes.get(viewerId);
+            if (perViewer == null) return;
+            Map<ResourceLocation, byte[]> last = perViewer.remove(address);
+            if (last == null || last.isEmpty()) return;
+            for (ResourceLocation attachmentId : new ArrayList<>(last.keySet())) {
+                ElysiumAttachmentSyncDispatcher.sendToPlayer(viewer, address.kind(), address.entityId(), address.containerId(), address.slot(), attachmentId, null);
+            }
+            return;
+        }
+        Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer = this.lastSentItemStackBytes.computeIfAbsent(viewerId, k -> new ConcurrentHashMap<>());
+        Map<ResourceLocation, byte[]> last = perViewer.computeIfAbsent(address, k -> new HashMap<>());
+        for (ElysiumAttachmentType<?> type : this.syncedTypes) {
+            boolean has = ElysiumItemStackAttachmentHelper.has(stack, (ElysiumAttachmentType) type);
+            byte[] current = null;
+            if (has) {
+                try {
+                    Object value = ElysiumItemStackAttachmentHelper.get(stack, (ElysiumAttachmentType) type);
+                    current = this.encodeSyncData((ElysiumAttachmentType) type, value);
+                } catch (Exception ignored) { continue; }
+                if (current == null) continue;
+            }
+            byte[] previous = last.get(type.id());
+            if (current == null) {
+                if (previous != null) {
+                    ElysiumAttachmentSyncDispatcher.sendToPlayer(viewer, address.kind(), address.entityId(), address.containerId(), address.slot(), type.id(), null);
+                    last.remove(type.id());
+                }
+            } else {
+                if (previous == null || !Arrays.equals(previous, current)) {
+                    ElysiumAttachmentSyncDispatcher.sendToPlayer(viewer, address.kind(), address.entityId(), address.containerId(), address.slot(), type.id(), current);
+                    last.put(type.id(), current);
+                }
+            }
+        }
+        if (last.isEmpty()) perViewer.remove(address);
+    }
+
+    private void applyClientItemStackSync(byte kind, int entityId, int containerId, int slot, ResourceLocation attachmentId, byte @Nullable [] bytes) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) return;
+        ItemStack stack = this.resolveClientItemStack(client, kind, entityId, containerId, slot);
+        if (stack == null || stack.isEmpty()) return;
+        ElysiumAttachmentType<?> type = this.attachmentTypes.get(attachmentId);
+        if (type == null || !type.isSynced()) return;
+        if (bytes == null) {
+            try { ElysiumItemStackAttachmentHelper.remove(stack, (ElysiumAttachmentType) type); } catch (Exception ignored) {}
+            return;
+        }
+        ElysiumStreamCodec<? super FriendlyByteBuf, ?> codec = type.syncCodec();
+        if (codec == null) return;
+        try {
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(bytes));
+            Object value = codec.decode(buf);
+            ElysiumItemStackAttachmentHelper.set(stack, (ElysiumAttachmentType) type, value);
+        } catch (Exception ignored) {}
+    }
+
+    private ItemStack resolveClientItemStack(Minecraft client, byte kind, int entityId, int containerId, int slot) {
+        if (kind == ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER) {
+            AbstractContainerMenu menu = client.player.containerMenu;
+            if (menu.containerId != containerId) return null;
+            if (slot == -1) return menu.getCarried();
+            if (slot < 0 || slot >= menu.slots.size()) return null;
+            return menu.slots.get(slot).getItem();
+        }
+        if (kind == ElysiumItemStackAttachmentSyncPayload.KIND_EQUIPMENT) {
+            Entity entity = client.level.getEntity(entityId);
+            if (!(entity instanceof LivingEntity living)) return null;
+            EquipmentSlot[] slots = EquipmentSlot.values();
+            if (slot < 0 || slot >= slots.length) return null;
+            return living.getItemBySlot(slots[slot]);
+        }
+        if (kind == ElysiumItemStackAttachmentSyncPayload.KIND_ITEM_ENTITY) {
+            Entity entity = client.level.getEntity(entityId);
+            if (!(entity instanceof ItemEntity itemEntity)) return null;
+            return itemEntity.getItem();
+        }
+        return null;
+    }
+
+    private void clearItemStackForViewer(ServerPlayer viewer) {
+        UUID viewerId = viewer.getUUID();
+        this.lastSentItemStackBytes.remove(viewerId);
+        this.lastItemStackContainerId.remove(viewerId);
+    }
+
+    private void clearItemStackForEntityViewer(ServerPlayer viewer, Entity entity) {
+        Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer = this.lastSentItemStackBytes.get(viewer.getUUID());
+        if (perViewer == null) return;
+        int numericId = entity.getId();
+        perViewer.keySet().removeIf(a -> a.kind() != ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER && a.entityId() == numericId);
+    }
+
+    private void clearItemStackForEntity(Entity entity) {
+        int numericId = entity.getId();
+        for (Map<ItemStackAddress, Map<ResourceLocation, byte[]>> perViewer : this.lastSentItemStackBytes.values()) {
+            perViewer.keySet().removeIf(a -> a.kind() != ElysiumItemStackAttachmentSyncPayload.KIND_CONTAINER && a.entityId() == numericId);
+        }
+    }
+
+    private record ItemStackAddress(byte kind, int entityId, int containerId, int slot) {}
     private record ChunkKey(ResourceLocation dimension, ChunkPos pos) {}
 }

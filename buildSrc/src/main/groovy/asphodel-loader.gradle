@@ -134,10 +134,6 @@ project.afterEvaluate {
     sourceSets.main.java.setSrcDirs(javaSrcDirs)
     sourceSets.main.resources.setSrcDirs(resourceSrcDirs)
 
-    def mergedOutputDir = layout.buildDirectory.dir("classes")
-    sourceSets.main.output.resourcesDir = mergedOutputDir.get().asFile
-    sourceSets.main.java.destinationDirectory = mergedOutputDir
-
     def sharedRootProject = null
     def versionVanillaProject = null
     if (!isSharedRoot) {

@@ -1,6 +1,8 @@
 package net.jadenxgamer.elysium_api.impl.mixin;
 
 import net.jadenxgamer.elysium_api.api.core.extensions.IElysiumItem;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
@@ -10,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 
 // asphodel::mixin -> loader=* -> env=common, file=elysium_api.mixins.json
 @Mixin(SaddleItem.class)
-public class TestItem implements IElysiumItem {
+public abstract class TestItem implements IElysiumItem {
 
     @Override
     public boolean elysiumOnDroppedByPlayer(ItemStack stack, Player player) {
@@ -23,5 +25,10 @@ public class TestItem implements IElysiumItem {
     @Override
     public boolean elysiumIsPiglinCurrency(ItemStack stack) {
         return true;
+    }
+
+    @Override
+    public Component elysiumGetHighlightTip(ItemStack item, Component displayName) {
+        return displayName.copy().append(Component.literal(" - Modified"));
     }
 }

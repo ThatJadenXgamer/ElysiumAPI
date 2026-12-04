@@ -5,6 +5,7 @@ import net.jadenxgamer.elysium_api.api.network.ElysiumNetworkContext;
 import net.jadenxgamer.elysium_api.mod.network.payload.client.ElysiumBlockEntityAttachmentSyncPayload;
 import net.jadenxgamer.elysium_api.mod.network.payload.client.ElysiumChunkAttachmentSyncPayload;
 import net.jadenxgamer.elysium_api.mod.network.payload.client.ElysiumEntityAttachmentSyncPayload;
+import net.jadenxgamer.elysium_api.mod.network.payload.client.ElysiumItemStackAttachmentSyncPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -23,9 +24,9 @@ public final class ElysiumAttachmentSyncDispatcher {
     @Nullable private static EntityClientApplier entityApplier;
     @Nullable private static BlockEntityClientApplier blockEntityApplier;
     @Nullable private static ChunkClientApplier chunkApplier;
+    private static ItemStackApplier itemStackApplier;
 
-    private ElysiumAttachmentSyncDispatcher() {
-    }
+    private ElysiumAttachmentSyncDispatcher() {}
 
     public static void setEntityApplier(@Nullable EntityClientApplier applier) {
         entityApplier = applier;
@@ -37,6 +38,11 @@ public final class ElysiumAttachmentSyncDispatcher {
 
     public static void setChunkApplier(@Nullable ChunkClientApplier applier) {
         chunkApplier = applier;
+    }
+
+
+    public static void setItemStackApplier(ItemStackApplier applier) {
+        itemStackApplier = applier;
     }
 
     @Deprecated
@@ -78,6 +84,14 @@ public final class ElysiumAttachmentSyncDispatcher {
                 new ElysiumChunkAttachmentSyncPayload(level.dimension().location(), chunk.getPos(), attachmentId, data));
     }
 
+    public interface ItemStackApplier {
+        void apply(byte kind, int entityId, int containerId, int slot, ResourceLocation attachmentId, byte @Nullable [] bytes);
+    }
+
+    public static void sendToPlayer(ServerPlayer player, byte kind, int entityId, int containerId, int slot, ResourceLocation attachmentId, byte @Nullable [] bytes) {
+        ElysiumNetwork.sendToPlayer(player, new ElysiumItemStackAttachmentSyncPayload(kind, entityId, containerId, slot, attachmentId, bytes));
+    }
+
     public static void onClientReceiveEntity(ElysiumEntityAttachmentSyncPayload payload, ElysiumNetworkContext context) {
         EntityClientApplier applier = entityApplier;
         if (applier == null) return;
@@ -94,6 +108,12 @@ public final class ElysiumAttachmentSyncDispatcher {
         ChunkClientApplier applier = chunkApplier;
         if (applier == null) return;
         applier.apply(payload.dimension(), payload.pos(), payload.attachmentId(), payload.data());
+    }
+
+    public static void onClientReceiveItemStack(ElysiumItemStackAttachmentSyncPayload payload, ElysiumNetworkContext context) {
+        ItemStackApplier applier = itemStackApplier;
+        if (applier == null) return;
+        applier.apply(payload.kind(), payload.entityId(), payload.containerId(), payload.slot(), payload.attachmentId(), payload.data());
     }
 
     @FunctionalInterface

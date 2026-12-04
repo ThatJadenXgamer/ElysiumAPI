@@ -2,6 +2,7 @@ package net.jadenxgamer.elysium_api.api.core.attachment;
 
 import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumAttachmentBackend;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.ApiStatus;
@@ -85,6 +86,18 @@ public final class ElysiumAttachments {
     }
 
     /**
+     * Returns the current value of an attachment on an item stack.
+     *
+     * @param holder the item stack
+     * @param type the attachment type
+     * @param <T> the attachment value type
+     * @return the current value
+     */
+    public static <T> T getData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return requireBackend().getData(holder, type);
+    }
+
+    /**
      * Sets the value of an attachment on an entity.
      * <p>
      * Passing null is equivalent to {@link #removeData(Entity, ElysiumAttachmentType)}
@@ -120,6 +133,18 @@ public final class ElysiumAttachments {
      * @param <T> the attachment value type
      */
     public static <T> void setData(LevelChunk holder, ElysiumAttachmentType<T> type, @Nullable T value) {
+        requireBackend().setData(holder, type, value);
+    }
+
+    /**
+     * Sets the value of an attachment on an item stack.
+     *
+     * @param holder the item stack
+     * @param type the attachment type
+     * @param value the new value, or null to remove
+     * @param <T> the attachment value type
+     */
+    public static <T> void setData(ItemStack holder, ElysiumAttachmentType<T> type, @Nullable T value) {
         requireBackend().setData(holder, type, value);
     }
 
@@ -165,6 +190,18 @@ public final class ElysiumAttachments {
     }
 
     /**
+     * Returns whether an attachment has been explicitly set on an item stack.
+     *
+     * @param holder the item stack
+     * @param type the attachment type
+     * @param <T> the attachment value type
+     * @return true if a value is present
+     */
+    public static <T> boolean hasData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return requireBackend().hasData(holder, type);
+    }
+
+    /**
      * Removes an attachment from an entity.
      * <p>
      * After this call, {@link #hasData(Entity, ElysiumAttachmentType)} returns
@@ -187,6 +224,17 @@ public final class ElysiumAttachments {
      * @param <T> the attachment value type
      */
     public static <T> void removeData(BlockEntity holder, ElysiumAttachmentType<T> type) {
+        requireBackend().removeData(holder, type);
+    }
+
+    /**
+     * Removes an attachment from an item stack.
+     *
+     * @param holder the item stack
+     * @param type the attachment type
+     * @param <T> the attachment value type
+     */
+    public static <T> void removeData(ItemStack holder, ElysiumAttachmentType<T> type) {
         requireBackend().removeData(holder, type);
     }
 

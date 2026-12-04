@@ -39,6 +39,7 @@ def charonMeta = tasks.register('charonMeta') {
 
     doLast {
         File classesDir = tasks.named('compileJava').get().destinationDirectory.get().asFile
+        File resourcesDir = tasks.named('processResources').get().destinationDir
         List<String> charonConfigs = project.fileTree(classesDir)
                 .matching { include '*.charon.mixins.json' }
                 .files.collect { it.name }.sort()
@@ -47,7 +48,7 @@ def charonMeta = tasks.register('charonMeta') {
         String loader = project.ext.has('asphodelLoader') ? project.ext.asphodelLoader : null
 
         if (loader == 'fabric') {
-            File modJson = new File(classesDir, 'fabric.mod.json')
+            File modJson = new File(resourcesDir, 'fabric.mod.json')
             if (modJson.exists()) {
                 def json = new groovy.json.JsonSlurper().parseText(modJson.text)
                 List<String> current = json.mixins ? json.mixins.collect { it as String } : []
@@ -58,7 +59,7 @@ def charonMeta = tasks.register('charonMeta') {
                 }
             }
         } else if (loader == 'neoforge') {
-            File modToml = new File(classesDir, 'META-INF/neoforge.mods.toml')
+            File modToml = new File(resourcesDir, 'META-INF/neoforge.mods.toml')
             if (modToml.exists()) {
                 String text = modToml.text
                 List<String> toAdd = charonConfigs.findAll { !text.contains("config = \"${it}\"") }
@@ -73,6 +74,8 @@ def charonMeta = tasks.register('charonMeta') {
 }
 
 tasks.named('classes') { dependsOn charonMeta }
+
+tasks.withType(JavaExec).configureEach { dependsOn charonMeta }
 
 tasks.named('jar', Jar) {
     doFirst {

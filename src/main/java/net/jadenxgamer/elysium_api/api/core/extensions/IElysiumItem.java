@@ -1,9 +1,18 @@
 package net.jadenxgamer.elysium_api.api.core.extensions;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 
 /**
  * A cross-loader and cross-version extension interface for {@code Item} that
@@ -61,6 +70,16 @@ public interface IElysiumItem {
         return true;
     }
 
+    // TODO
+    default Component elysiumGetHighlightTip(ItemStack item, Component displayName) {
+        return displayName;
+    }
+
+    // TODO
+    default InteractionResult elysiumOnItemUseFirst(ItemStack stack, UseOnContext context) {
+        return InteractionResult.PASS;
+    }
+
     /**
      * Defines whether Piglins can barter an item in exchange when admiring it.
      * <br>
@@ -75,5 +94,92 @@ public interface IElysiumItem {
      */
     default boolean elysiumIsPiglinCurrency(ItemStack stack) {
         return stack.getItem() == PiglinAi.BARTERING_ITEM;
+    }
+
+    // TODO
+    default boolean elysiumMakesPiglinsNeutral(ItemStack stack, LivingEntity wearer) {
+        return stack.getItem() instanceof ArmorItem && ((ArmorItem) stack.getItem()).getMaterial() == ArmorMaterials.GOLD;
+    }
+
+    // TODO - this one is a bitch
+//    default boolean elysiumIsRepairable(ItemStack stack) {
+//        return canRepair && isDamageable(stack);
+//    }
+
+    // TODO
+    default float elysiumGetXpRepairRatio(ItemStack stack) {
+        return 1f;
+    }
+
+    // TODO
+    default void elysiumOnStopUsing(ItemStack stack, LivingEntity entity, int count) {}
+
+    // TODO
+    default boolean elysiumOnLeftClickEntity(ItemStack stack, Player player, Entity entity) {
+        return false;
+    }
+
+    // TODO
+    default ItemStack elysiumGetCraftingRemainingItem(ItemStack itemStack) {
+        if (!elysiumHasCraftingRemainingItem(itemStack)) {
+            return ItemStack.EMPTY;
+        }
+        return new ItemStack(self().getCraftingRemainingItem());
+    }
+
+    // TODO
+    default boolean elysiumHasCraftingRemainingItem(ItemStack stack) {
+        return self().hasCraftingRemainingItem();
+    }
+
+    // TODO
+    default int elysiumGetEntityLifespan(ItemStack itemStack, Level level) {
+        return 6000;
+    }
+
+    // TODO
+    default boolean elysiumHasCustomEntity(ItemStack stack) {
+        return false;
+    }
+
+    // TODO
+    default Entity elysiumCreateEntity(Level level, Entity location, ItemStack stack) {
+        return null;
+    }
+
+    // TODO
+    default boolean elysiumOnEntityItemUpdate(ItemStack stack, ItemEntity entity) {
+        return false;
+    }
+
+    // TODO
+    default boolean elysiumDoesSneakBypassUse(ItemStack stack, net.minecraft.world.level.LevelReader level, BlockPos pos, Player player) {
+        return false;
+    }
+
+    // TODO
+    default boolean elysiumCanEquip(ItemStack stack, EquipmentSlot armorType, LivingEntity entity) {
+        return entity.getEquipmentSlotForItem(stack) == armorType;
+    }
+
+    // TODO
+    default EquipmentSlot elysiumGetEquipmentSlot(ItemStack stack) {
+        return null;
+    }
+
+    // TODO
+    default boolean elysiumIsBookEnchantable(ItemStack stack, ItemStack book) {
+        return true;
+    }
+
+    // TODO - this one is going to be tricky
+//    @Nullable
+//    default ResourceLocation elysiumGetArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+//        return null;
+//    }
+
+    // TODO
+    default boolean elysiumOnEntitySwing(ItemStack stack, LivingEntity entity, InteractionHand hand) {
+        return false;
     }
 }

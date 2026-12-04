@@ -20,6 +20,7 @@ public class ElysiumNetworking {
         registry.registerS2C(ElysiumEntityAttachmentSyncPayload.TYPE, ElysiumAttachmentSyncDispatcher::onClientReceiveEntity);
         registry.registerS2C(ElysiumBlockEntityAttachmentSyncPayload.TYPE, ElysiumAttachmentSyncDispatcher::onClientReceiveBlockEntity);
         registry.registerS2C(ElysiumChunkAttachmentSyncPayload.TYPE, ElysiumAttachmentSyncDispatcher::onClientReceiveChunk);
+        registry.registerS2C(ElysiumItemStackAttachmentSyncPayload.TYPE, ElysiumAttachmentSyncDispatcher::onClientReceiveItemStack);
 
         // TO SERVER
         registry.registerC2S(PingC2SPayload.TYPE, PingC2SPayload::handleDataOnServer);

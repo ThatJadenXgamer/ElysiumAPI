@@ -7,9 +7,11 @@ import net.jadenxgamer.elysium_api.api.core.attachment.ElysiumAttachments;
 import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumAttachmentBackend;
 import net.jadenxgamer.elysium_api.api.network.pipeline.ElysiumStreamCodec;
 import net.jadenxgamer.elysium_api.impl.network.ElysiumStreamCodecBridge;
+import net.jadenxgamer.elysium_api.api.core.attachment.pipeline.ElysiumItemStackAttachmentHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
@@ -91,6 +93,11 @@ public final class ElysiumAttachmentBackendN21 implements ElysiumAttachmentBacke
         return this.readAttachment(holder, type);
     }
 
+    @Override
+    public <T> T getData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return ElysiumItemStackAttachmentHelper.get(holder, type);
+    }
+
     private <T> T readAttachment(IAttachmentHolder target, ElysiumAttachmentType<T> type) {
         return target.getExistingData(this.lookup(type)).orElseGet(type.defaultValue());
     }
@@ -114,6 +121,11 @@ public final class ElysiumAttachmentBackendN21 implements ElysiumAttachmentBacke
     }
 
     @Override
+    public <T> void setData(ItemStack holder, ElysiumAttachmentType<T> type, @Nullable T value) {
+        ElysiumItemStackAttachmentHelper.set(holder, type, value);
+    }
+
+    @Override
     public <T> boolean hasData(Entity holder, ElysiumAttachmentType<T> type) {
         return this.hasAttachment(holder, type);
     }
@@ -126,6 +138,11 @@ public final class ElysiumAttachmentBackendN21 implements ElysiumAttachmentBacke
     @Override
     public <T> boolean hasData(LevelChunk holder, ElysiumAttachmentType<T> type) {
         return this.hasAttachment(holder, type);
+    }
+
+    @Override
+    public <T> boolean hasData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        return ElysiumItemStackAttachmentHelper.has(holder, type);
     }
 
     private <T> boolean hasAttachment(IAttachmentHolder target, ElysiumAttachmentType<T> type) {
@@ -145,5 +162,10 @@ public final class ElysiumAttachmentBackendN21 implements ElysiumAttachmentBacke
     @Override
     public <T> void removeData(LevelChunk holder, ElysiumAttachmentType<T> type) {
         holder.removeData(this.lookup(type));
+    }
+
+    @Override
+    public <T> void removeData(ItemStack holder, ElysiumAttachmentType<T> type) {
+        ElysiumItemStackAttachmentHelper.remove(holder, type);
     }
 }
