@@ -145,7 +145,7 @@ public class MosaicBiomeSource extends BiomeSource {
         tagProvidedEntries(assignedBiomeKeys, entriesByClimate, defaultEntryMap);
         for (MosaicBiomeEntry subEntry : subBiomeEntries) processSubBiomeEntry(subEntry, defaultEntryMap);
 
-        Set<Holder<Biome>> providePossibleBiomes = new HashSet<>();
+        Set<Holder<Biome>> providePossibleBiomes = new LinkedHashSet<>();
         for (WeightedBiomeList biomeList : entriesByClimate) {
             if (biomeList == null) continue;
             for (BiomeEntry entry : biomeList.entries) {
