@@ -18,22 +18,22 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static net.jadenxgamer.elysium_api.ElysiumAPI.LOGGER;
 
 public final class BlockPropertiesTransformerHelper {
-    private static final ConcurrentHashMap<Block, Optional<BlockPropertiesTransformer>> CACHE = new ConcurrentHashMap<>();
+    private static volatile int generation;
 
     @Nullable
     public static BlockPropertiesTransformer getTransformer(Block block) {
         if (!RegistryAccessHelper.isServerAvailable()) return null;
-        Optional<BlockPropertiesTransformer> cached = CACHE.get(block);
-        if (cached != null) return cached.orElse(null);
-
-        Optional<BlockPropertiesTransformer> computed = Optional.ofNullable(loadAndMergeTransformers(block));
-        CACHE.put(block, computed);
-        return computed.orElse(null);
+        TransformerCache cache = (TransformerCache) block;
+        TransformerCache.Entry entry = cache.elysium_api$getCachedTransformer();
+        if (entry == null || entry.generation() != generation) {
+            entry = new TransformerCache.Entry(generation, loadAndMergeTransformers(block));
+            cache.elysium_api$setCachedTransformer(entry);
+        }
+        return entry.transformer();
     }
 
     private static BlockPropertiesTransformer loadAndMergeTransformers(Block block) {
@@ -125,7 +125,7 @@ public final class BlockPropertiesTransformerHelper {
     }
 
     public static void invalidateCache() {
-        CACHE.clear();
+        generation++;
         LOGGER.debug("BlockPropertiesTransformer cache cleared for new datapack entries");
     }
 }

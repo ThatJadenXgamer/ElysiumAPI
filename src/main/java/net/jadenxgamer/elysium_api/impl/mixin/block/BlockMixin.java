@@ -3,6 +3,7 @@ package net.jadenxgamer.elysium_api.impl.mixin.block;
 import net.jadenxgamer.elysium_api.api.extensions.IElysiumBlockExtension;
 import net.jadenxgamer.elysium_api.impl.core.datadriven.block.properties_transformer.BlockPropertiesTransformer;
 import net.jadenxgamer.elysium_api.impl.core.datadriven.block.properties_transformer.BlockPropertiesTransformerHelper;
+import net.jadenxgamer.elysium_api.impl.core.datadriven.block.properties_transformer.TransformerCache;
 import net.minecraft.world.level.block.Block;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -11,10 +12,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Block.class)
-public abstract class BlockMixin implements IElysiumBlockExtension {
+public abstract class BlockMixin implements IElysiumBlockExtension, TransformerCache {
 
     @Unique
     private final Block elysium$self = ((Block) (Object) this);
+
+    @Unique
+    private Entry elysium_api$cachedTransformer;
+
+    @Override
+    public Entry elysium_api$getCachedTransformer() {
+        return elysium_api$cachedTransformer;
+    }
+
+    @Override
+    public void elysium_api$setCachedTransformer(Entry entry) {
+        elysium_api$cachedTransformer = entry;
+    }
 
     @Inject(
             method = "getFriction",

@@ -69,6 +69,7 @@ public class MosaicBiomeSource extends BiomeSource {
     private PerlinNoise[][] warpNoisesZ;
 
     private static final ThreadLocal<ClimateCache> CLIMATE_RESOLUTION_CACHE = ThreadLocal.withInitial(ClimateCache::new);
+    private final ThreadLocal<ColumnCache> columnCache = ThreadLocal.withInitial(ColumnCache::new);
 
     public MosaicBiomeSource(int gridCellSize, int climateCount, float jitterStrength, boolean avoidDiagonalNeighbors,
                              double distortionStrength, double distortionScale, int warpIterations, int noiseOctaves,
@@ -144,7 +145,7 @@ public class MosaicBiomeSource extends BiomeSource {
         tagProvidedEntries(assignedBiomeKeys, entriesByClimate, defaultEntryMap);
         for (MosaicBiomeEntry subEntry : subBiomeEntries) processSubBiomeEntry(subEntry, defaultEntryMap);
 
-        Set<Holder<Biome>> providePossibleBiomes = new HashSet<>();
+        Set<Holder<Biome>> providePossibleBiomes = new LinkedHashSet<>();
         for (WeightedBiomeList biomeList : entriesByClimate) {
             if (biomeList == null) continue;
             for (BiomeEntry entry : biomeList.entries) {
@@ -205,6 +206,17 @@ public class MosaicBiomeSource extends BiomeSource {
 
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.@NotNull Sampler sampler) {
+        ColumnCache cache = columnCache.get();
+        int index = ColumnCache.index(x, z);
+        if (cache.biomes[index] == null || cache.xs[index] != x || cache.zs[index] != z) {
+            cache.biomes[index] = getColumnBiome(x, z);
+            cache.xs[index] = x;
+            cache.zs[index] = z;
+        }
+        return cache.biomes[index];
+    }
+
+    private Holder<Biome> getColumnBiome(int x, int z) {
         double wx = x;
         double wz = z;
         for (int iteration = 0; iteration < warpIterations; iteration++) {
@@ -496,6 +508,18 @@ public class MosaicBiomeSource extends BiomeSource {
 
             keys[idx] = key;
             values[idx] = value;
+        }
+    }
+
+    private static class ColumnCache {
+        private static final int WIDTH = 4;
+        private final int[] xs = new int[WIDTH * WIDTH];
+        private final int[] zs = new int[WIDTH * WIDTH];
+        @SuppressWarnings("unchecked")
+        private final Holder<Biome>[] biomes = new Holder[WIDTH * WIDTH];
+
+        private static int index(int x, int z) {
+            return (x & (WIDTH - 1)) * WIDTH + (z & (WIDTH - 1));
         }
     }
 }

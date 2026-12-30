@@ -1,10 +1,8 @@
 package net.jadenxgamer.elysium_api.impl.mixin.block;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.jadenxgamer.elysium_api.impl.core.datadriven.block.properties_transformer.BlockPropertiesTransformer;
 import net.jadenxgamer.elysium_api.impl.core.datadriven.block.properties_transformer.BlockPropertiesTransformerHelper;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,8 +10,6 @@ import net.minecraft.world.level.material.PushReaction;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateBaseMixin {
@@ -23,195 +19,147 @@ public abstract class BlockStateBaseMixin {
     @Shadow
     protected abstract BlockState asState();
 
-    @Inject(
-            method = "getDestroySpeed",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideDestroySpeed(CallbackInfoReturnable<Float> cir) {
+    @ModifyReturnValue(method = "getDestroySpeed", at = @At("RETURN"))
+    private float elysium_api$overrideDestroySpeed(float original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().destroySpeed().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().destroySpeed().get());
+            return transformer.baseProperties().destroySpeed().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "canBeReplaced()Z",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideCanBeReplaced(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "canBeReplaced()Z", at = @At("RETURN"))
+    private boolean elysium_api$overrideCanBeReplaced(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().canBeReplaced().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().canBeReplaced().get());
+            return transformer.baseProperties().canBeReplaced().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "getLightEmission",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideLightEmission(CallbackInfoReturnable<Integer> cir) {
+    @ModifyReturnValue(method = "getLightEmission", at = @At("RETURN"))
+    private int elysium_api$overrideLightEmission(int original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().lightEmission().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().lightEmission().get().getValue(asState()));
+            return transformer.conditionalProperties().lightEmission().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "canOcclude",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideCanOcclude(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "canOcclude", at = @At("RETURN"))
+    private boolean elysium_api$overrideCanOcclude(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().canOcclude().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().canOcclude().get());
+            return transformer.baseProperties().canOcclude().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "isAir",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIsAir(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isAir", at = @At("RETURN"))
+    private boolean elysium_api$overrideIsAir(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().isAir().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().isAir().get());
+            return transformer.baseProperties().isAir().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "ignitedByLava",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIgnitedByLava(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "ignitedByLava", at = @At("RETURN"))
+    private boolean elysium_api$overrideIgnitedByLava(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().ignitedByLava().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().ignitedByLava().get());
+            return transformer.baseProperties().ignitedByLava().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "getPistonPushReaction",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overridePushReaction(CallbackInfoReturnable<PushReaction> cir) {
+    @ModifyReturnValue(method = "getPistonPushReaction", at = @At("RETURN"))
+    private PushReaction elysium_api$overridePushReaction(PushReaction original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().pushReaction().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().pushReaction().get().toPushReaction());
+            return transformer.baseProperties().pushReaction().get().toPushReaction();
         }
+        return original;
     }
 
-    @Inject(
-            method = "shouldSpawnTerrainParticles",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideSpawnTerrainParticles(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "shouldSpawnTerrainParticles", at = @At("RETURN"))
+    private boolean elysium_api$overrideSpawnTerrainParticles(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().spawnTerrainParticles().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().spawnTerrainParticles().get());
+            return transformer.baseProperties().spawnTerrainParticles().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "requiresCorrectToolForDrops",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideRequiresCorrectTool(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "requiresCorrectToolForDrops", at = @At("RETURN"))
+    private boolean elysium_api$overrideRequiresCorrectTool(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().requiresCorrectToolForDrops().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().requiresCorrectToolForDrops().get());
+            return transformer.baseProperties().requiresCorrectToolForDrops().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "isRandomlyTicking",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideRandomTicking(CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isRandomlyTicking", at = @At("RETURN"))
+    private boolean elysium_api$overrideRandomTicking(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.baseProperties().randomTicking().isPresent()) {
-            cir.setReturnValue(transformer.baseProperties().randomTicking().get());
+            return transformer.baseProperties().randomTicking().get();
         }
+        return original;
     }
 
-    @Inject(
-            method = "isValidSpawn",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIsValidSpawn(BlockGetter level, BlockPos pos, EntityType<?> entityType, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isValidSpawn", at = @At("RETURN"))
+    private boolean elysium_api$overrideIsValidSpawn(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().isValidSpawn().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().isValidSpawn().get().getValue(asState()));
+            return transformer.conditionalProperties().isValidSpawn().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "isRedstoneConductor",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIsRedstoneConductor(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isRedstoneConductor", at = @At("RETURN"))
+    private boolean elysium_api$overrideIsRedstoneConductor(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().isRedstoneConductor().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().isRedstoneConductor().get().getValue(asState()));
+            return transformer.conditionalProperties().isRedstoneConductor().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "isSuffocating",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIsSuffocating(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isSuffocating", at = @At("RETURN"))
+    private boolean elysium_api$overrideIsSuffocating(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().isSuffocating().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().isSuffocating().get().getValue(asState()));
+            return transformer.conditionalProperties().isSuffocating().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "isViewBlocking",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideIsViewBlocking(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "isViewBlocking", at = @At("RETURN"))
+    private boolean elysium_api$overrideIsViewBlocking(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().isViewBlocking().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().isViewBlocking().get().getValue(asState()));
+            return transformer.conditionalProperties().isViewBlocking().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "hasPostProcess",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideHasPostProcess(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "hasPostProcess", at = @At("RETURN"))
+    private boolean elysium_api$overrideHasPostProcess(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().hasPostProcess().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().hasPostProcess().get().getValue(asState()));
+            return transformer.conditionalProperties().hasPostProcess().get().getValue(asState());
         }
+        return original;
     }
 
-    @Inject(
-            method = "emissiveRendering",
-            at = @At(value = "HEAD"),
-            cancellable = true
-    )
-    private void elysium_api$overrideEmissiveRendering(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @ModifyReturnValue(method = "emissiveRendering", at = @At("RETURN"))
+    private boolean elysium_api$overrideEmissiveRendering(boolean original) {
         BlockPropertiesTransformer transformer = BlockPropertiesTransformerHelper.getTransformer(getBlock());
         if (transformer != null && transformer.conditionalProperties().emissiveRendering().isPresent()) {
-            cir.setReturnValue(transformer.conditionalProperties().emissiveRendering().get().getValue(asState()));
+            return transformer.conditionalProperties().emissiveRendering().get().getValue(asState());
         }
+        return original;
     }
 }
